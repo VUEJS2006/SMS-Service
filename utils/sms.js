@@ -18,6 +18,7 @@ export const sendSMS = async (phone, message) => {
                 body: JSON.stringify({
                     to: phone,
                     message,
+                    from: process.env.SMSPOH_SENDER_ID
                 })
             },
         )
