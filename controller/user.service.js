@@ -3,7 +3,7 @@ import db from "../config/db.js"
 import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken";
 import { sendSMS } from "../utils/sms.js";
-
+import { randomInt } from "crypto";
 
 
 export const register = async (req, res) => {
@@ -62,7 +62,7 @@ export const register = async (req, res) => {
             success: true
         });
     } catch (error) {
-        console.log(error)
+        console.log("SMS Error:", error.message);
     }
 }
 
