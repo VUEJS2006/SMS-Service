@@ -1,16 +1,21 @@
 import express from "express"
 import cors from "cors"
-import "dotenv"
+import "dotenv/config"
 import db from "./config/db.js"
+import cookieParser from "cookie-parser";
+import userRouter from "./router/user.route.js"
+
 
 
 const app = express()
 
 app.use(express.json())
+app.use(cookieParser());
 app.use(cors())
 app.get("/", (req, res) => {
     res.send("Hello SMS")
 })
+app.use("/auth", userRouter)
 try {
     const conn = await db.getConnection();
     console.log("DB is connected");
