@@ -6,30 +6,54 @@ import { sendSMS } from "../utils/sms.js";
 import { randomInt } from "crypto";
 
 
+
 export const register = async (req, res) => {
     try {
-
         const { username, phone, password } = req.body;
+
         if (!username || !phone || !password) {
             return res.status(400).json({
-                message: "All field are required",
-                success: false
-            })
+                success: false,
+                message: "All fields are required"
+            });
         }
 
-        const [checkUser] = await db.query("SELECT * FROM users WHERE phone = ?", [phone]);
+        if (!/^09\d{7,9}$/.test(phone)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid phone number"
+            });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters"
+            });
+        }
+
+        const [checkUser] = await db.query(
+            "SELECT id FROM users WHERE phone = ?",
+            [phone]
+        );
+
         if (checkUser.length > 0) {
             return res.status(400).json({
-                message: "user Already Exists",
-                success: false
-            })
+                success: false,
+                message: "User already exists"
+            });
         }
 
         const otp = randomInt(100000, 1000000).toString();
-        const otpHash = await bcrypt.hash(otp, 10)
-        const passwordHash = await bcrypt.hash(password, 10)
-        const expiredAt = new Date(Date.now() + 5 * 60 * 1000);
-        const [data] = await db.query(
+
+        const otpHash = await bcrypt.hash(otp, 10);
+        const passwordHash = await bcrypt.hash(password, 10);
+
+        const expiredAt = new Date(
+            Date.now() + 5 * 60 * 1000
+        );
+
+        await db.query(
             `INSERT INTO otp_verifications
             (username, phone, password_hash, otp_hash, expires_at, attempts)
             VALUES (?, ?, ?, ?, ?, 0)
@@ -39,32 +63,52 @@ export const register = async (req, res) => {
             otp_hash = VALUES(otp_hash),
             expires_at = VALUES(expires_at),
             attempts = 0`,
-            [username, phone, passwordHash, otpHash, expiredAt]
+            [
+                username,
+                phone,
+                passwordHash,
+                otpHash,
+                expiredAt
+            ]
         );
 
         try {
-            await sendSMS(
+            const smsResult = await sendSMS(
                 phone,
                 `Your Bagan360 OTP is ${otp}. Valid for 5 minutes.`
-            )
-        } catch (error) {
-            console.log("SMS Error:", smsError.message);
+            );
 
-            await db.query("DELETE FROM otp_verifications  WHERE phone = ?", [phone]);
+            console.log("SMS Result:", smsResult);
+
+        } catch (error) {
+            console.log("SMS Error:", error.message);
+
+            await db.query(
+                "DELETE FROM otp_verifications WHERE phone = ? AND otp_hash = ?",
+                [phone, otpHash]
+            );
+
             return res.status(500).json({
                 success: false,
                 message: "OTP SMS sending failed"
             });
         }
 
-        res.status(200).json({
-            message: "OTP sent successfully",
-            success: true
+        return res.status(200).json({
+            success: true,
+            message: "OTP sent successfully"
         });
+
     } catch (error) {
-        console.log("SMS Error:", error.message);
+        console.log("Register Error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
     }
-}
+};
+
 
 export const verifyOTP = async (req, res) => {
     try {
